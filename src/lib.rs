@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS-libinput - Input Device Management component
 // libinput-style abstraction over evdev for keyboards, mice, touchpads,
-// touchscreens, and tablets — inspired by Arch's libinput package.
+// touchscreens, and tablets — SigmaOS-native component's libinput package.
 
 use std::collections::HashMap;
 use std::fmt;
