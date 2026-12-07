@@ -15,12 +15,12 @@ use std::sync::Mutex;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeviceType {
     Keyboard,
-    Pointer,        // mouse
+    Pointer, // mouse
     Touchpad,
     Touchscreen,
-    TabletTool,     // stylus
-    TabletPad,      // graphics tablet pad
-    Switch,         // laptop lid/button
+    TabletTool, // stylus
+    TabletPad,  // graphics tablet pad
+    Switch,     // laptop lid/button
     Unknown,
 }
 
@@ -69,17 +69,17 @@ pub struct InputDevice {
     pub capabilities: DeviceCapabilities,
     pub vendor_id: u16,
     pub product_id: u16,
-    pub phys: String,          // physical path e.g. "usb-0000:00:14.0-1/input0"
-    pub uniq: String,          // unique id
+    pub phys: String, // physical path e.g. "usb-0000:00:14.0-1/input0"
+    pub uniq: String, // unique id
     pub enabled: bool,
-    pub left_handed: bool,     // button remapping for left-handed users
+    pub left_handed: bool, // button remapping for left-handed users
     pub natural_scrolling: bool,
     pub tap_to_click: bool,
     pub tap_and_drag: bool,
     pub scroll_method: ScrollMethod,
-    pub accel_speed: f64,      // -1.0 .. 1.0
+    pub accel_speed: f64, // -1.0 .. 1.0
     pub accel_profile: AccelProfile,
-    pub dwt: bool,             // disable while typing (touchpad)
+    pub dwt: bool, // disable while typing (touchpad)
     pub middle_button_emulation: bool,
 }
 
@@ -175,9 +175,20 @@ pub enum InputEvent {
     /// Key press/release: keycode, pressed
     Key { keycode: u32, pressed: bool },
     /// Touch contact state
-    Touch { slot: u32, x: f64, y: f64, pressure: f64, touched: bool },
+    Touch {
+        slot: u32,
+        x: f64,
+        y: f64,
+        pressure: f64,
+        touched: bool,
+    },
     /// Gesture events (pinch, swipe)
-    Gesture { kind: GestureKind, scale: f64, dx: f64, dy: f64 },
+    Gesture {
+        kind: GestureKind,
+        scale: f64,
+        dx: f64,
+        dy: f64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,17 +221,35 @@ impl InputManager {
     pub fn add_device(&self, device: InputDevice) {
         // Apply stored overrides
         let mut dev = device;
-        if let Some(over) = self.overrides.lock().unwrap().get(&device_key(&dev.dev_node)) {
-            if let Some(v) = over.get("left-handed") { dev.left_handed = v == "1"; }
-            if let Some(v) = over.get("natural-scrolling") { dev.natural_scrolling = v == "1"; }
-            if let Some(v) = over.get("tap-to-click") { dev.tap_to_click = v == "1"; }
-            if let Some(v) = over.get("tap-and-drag") { dev.tap_and_drag = v == "1"; }
-            if let Some(v) = over.get("dwt") { dev.dwt = v == "1"; }
+        if let Some(over) = self
+            .overrides
+            .lock()
+            .unwrap()
+            .get(&device_key(&dev.dev_node))
+        {
+            if let Some(v) = over.get("left-handed") {
+                dev.left_handed = v == "1";
+            }
+            if let Some(v) = over.get("natural-scrolling") {
+                dev.natural_scrolling = v == "1";
+            }
+            if let Some(v) = over.get("tap-to-click") {
+                dev.tap_to_click = v == "1";
+            }
+            if let Some(v) = over.get("tap-and-drag") {
+                dev.tap_and_drag = v == "1";
+            }
+            if let Some(v) = over.get("dwt") {
+                dev.dwt = v == "1";
+            }
             if let Some(v) = over.get("accel-speed").and_then(|s| s.parse().ok()) {
                 dev.accel_speed = v;
             }
         }
-        self.devices.lock().unwrap().insert(dev.dev_node.clone(), dev);
+        self.devices
+            .lock()
+            .unwrap()
+            .insert(dev.dev_node.clone(), dev);
     }
 
     pub fn remove_device(&self, dev_node: &Path) {
@@ -236,7 +265,8 @@ impl InputManager {
     }
 
     pub fn devices_by_type(&self, ty: DeviceType) -> Vec<InputDevice> {
-        self.list_devices().into_iter()
+        self.list_devices()
+            .into_iter()
             .filter(|d| d.device_type == ty)
             .collect()
     }
@@ -246,9 +276,16 @@ impl InputManager {
     /// Set a configuration property on a device; persists via overrides
     pub fn set_option(&self, dev_node: &Path, key: &str, value: &str) -> Result<(), ConfigError> {
         let valid_keys = [
-            "left-handed", "natural-scrolling", "tap-to-click", "tap-and-drag",
-            "dwt", "middle-button-emulation", "scroll-method", "accel-speed",
-            "accel-profile", "enabled",
+            "left-handed",
+            "natural-scrolling",
+            "tap-to-click",
+            "tap-and-drag",
+            "dwt",
+            "middle-button-emulation",
+            "scroll-method",
+            "accel-speed",
+            "accel-profile",
+            "enabled",
         ];
         if !valid_keys.contains(&key) {
             return Err(ConfigError::UnknownOption(key.to_string()));
@@ -275,7 +312,8 @@ impl InputManager {
                         };
                     }
                     "accel-speed" => {
-                        let v: f64 = value.parse()
+                        let v: f64 = value
+                            .parse()
                             .map_err(|_| ConfigError::InvalidValue(key.into(), value.into()))?;
                         if !(-1.0..=1.0).contains(&v) {
                             return Err(ConfigError::InvalidValue(key.into(), value.into()));
@@ -297,7 +335,9 @@ impl InputManager {
         }
 
         // Persist
-        self.overrides.lock().unwrap()
+        self.overrides
+            .lock()
+            .unwrap()
             .entry(device_key(dev_node))
             .or_default()
             .insert(key.to_string(), value.to_string());
@@ -308,9 +348,12 @@ impl InputManager {
     pub fn export_config(&self) -> String {
         let mut out = String::new();
         for (dev, opts) in self.overrides.lock().unwrap().iter() {
-            out.push_str(&format!("# {}
+            out.push_str(&format!(
+                "# {}
 [{}]
-", dev, dev));
+",
+                dev, dev
+            ));
             let mut keys: Vec<&String> = opts.keys().collect();
             keys.sort();
             for k in keys {
@@ -323,23 +366,33 @@ impl InputManager {
 
     /// Whether any enabled keyboard exists (for on-screen keyboard decisions)
     pub fn has_keyboard(&self) -> bool {
-        self.devices.lock().unwrap().values()
+        self.devices
+            .lock()
+            .unwrap()
+            .values()
             .any(|d| d.device_type == DeviceType::Keyboard && d.enabled)
     }
 
     /// Whether any enabled pointing device exists
     pub fn has_pointer(&self) -> bool {
-        self.devices.lock().unwrap().values()
+        self.devices
+            .lock()
+            .unwrap()
+            .values()
             .any(|d| d.is_pointer_like() && d.enabled)
     }
 }
 
 impl Default for InputManager {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn device_key(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+    p.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default()
 }
 
 use std::path::Path;
@@ -377,8 +430,16 @@ mod tests {
     #[test]
     fn test_device_registration() {
         let im = InputManager::new();
-        im.add_device(InputDevice::new("/dev/input/event0", "Test Keyboard", DeviceType::Keyboard));
-        im.add_device(InputDevice::new("/dev/input/event1", "Test Touchpad", DeviceType::Touchpad));
+        im.add_device(InputDevice::new(
+            "/dev/input/event0",
+            "Test Keyboard",
+            DeviceType::Keyboard,
+        ));
+        im.add_device(InputDevice::new(
+            "/dev/input/event1",
+            "Test Touchpad",
+            DeviceType::Touchpad,
+        ));
 
         assert!(im.has_keyboard());
         assert!(im.has_pointer());
@@ -388,11 +449,22 @@ mod tests {
     #[test]
     fn test_set_option_and_override() {
         let im = InputManager::new();
-        im.add_device(InputDevice::new("/dev/input/event1", "Touchpad", DeviceType::Touchpad));
+        im.add_device(InputDevice::new(
+            "/dev/input/event1",
+            "Touchpad",
+            DeviceType::Touchpad,
+        ));
 
-        im.set_option(&PathBuf::from("/dev/input/event1"), "tap-to-click", "1").unwrap();
-        im.set_option(&PathBuf::from("/dev/input/event1"), "natural-scrolling", "1").unwrap();
-        im.set_option(&PathBuf::from("/dev/input/event1"), "accel-speed", "0.5").unwrap();
+        im.set_option(&PathBuf::from("/dev/input/event1"), "tap-to-click", "1")
+            .unwrap();
+        im.set_option(
+            &PathBuf::from("/dev/input/event1"),
+            "natural-scrolling",
+            "1",
+        )
+        .unwrap();
+        im.set_option(&PathBuf::from("/dev/input/event1"), "accel-speed", "0.5")
+            .unwrap();
 
         let dev = im.get_device(&PathBuf::from("/dev/input/event1")).unwrap();
         assert!(dev.tap_to_click);
@@ -400,20 +472,33 @@ mod tests {
         assert_eq!(dev.accel_speed, 0.5);
 
         // Invalid option rejected
-        assert!(im.set_option(&PathBuf::from("/dev/input/event1"), "bogus", "1").is_err());
+        assert!(im
+            .set_option(&PathBuf::from("/dev/input/event1"), "bogus", "1")
+            .is_err());
         // Out of range accel rejected
-        assert!(im.set_option(&PathBuf::from("/dev/input/event1"), "accel-speed", "5.0").is_err());
+        assert!(im
+            .set_option(&PathBuf::from("/dev/input/event1"), "accel-speed", "5.0")
+            .is_err());
     }
 
     #[test]
     fn test_override_persists_across_readd() {
         let im = InputManager::new();
-        im.add_device(InputDevice::new("/dev/input/event2", "Mouse", DeviceType::Pointer));
-        im.set_option(&PathBuf::from("/dev/input/event2"), "left-handed", "1").unwrap();
+        im.add_device(InputDevice::new(
+            "/dev/input/event2",
+            "Mouse",
+            DeviceType::Pointer,
+        ));
+        im.set_option(&PathBuf::from("/dev/input/event2"), "left-handed", "1")
+            .unwrap();
 
         // Simulate device replug: remove and re-add
         im.remove_device(&PathBuf::from("/dev/input/event2"));
-        im.add_device(InputDevice::new("/dev/input/event2", "Mouse", DeviceType::Pointer));
+        im.add_device(InputDevice::new(
+            "/dev/input/event2",
+            "Mouse",
+            DeviceType::Pointer,
+        ));
 
         let dev = im.get_device(&PathBuf::from("/dev/input/event2")).unwrap();
         assert!(dev.left_handed);
@@ -422,7 +507,11 @@ mod tests {
     #[test]
     fn test_export_config() {
         let im = InputManager::new();
-        im.add_device(InputDevice::new("/dev/input/event0", "Kbd", DeviceType::Keyboard));
+        im.add_device(InputDevice::new(
+            "/dev/input/event0",
+            "Kbd",
+            DeviceType::Keyboard,
+        ));
         im.set_option(&PathBuf::from("/dev/input/event0"), "repeat-delay", "250")
             .ok(); // unknown option ignored gracefully? actually errors
         let conf = im.export_config();
