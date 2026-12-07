@@ -344,6 +344,21 @@ impl InputManager {
         Ok(())
     }
 
+    /// Remove a stored override for `key` on `dev_node`. Returns `true` if
+    /// an override existed. The live device keeps its current value until
+    /// the next discovery; the override simply stops being re-applied.
+    pub fn remove_option(&self, dev_node: &Path, key: &str) -> bool {
+        let mut overrides = self.overrides.lock().unwrap();
+        let Some(opts) = overrides.get_mut(&device_key(dev_node)) else {
+            return false;
+        };
+        let removed = opts.remove(key).is_some();
+        if opts.is_empty() {
+            overrides.remove(&device_key(dev_node));
+        }
+        removed
+    }
+
     /// Export overrides as INI for /etc/libinput/*.conf
     pub fn export_config(&self) -> String {
         let mut out = String::new();
@@ -362,6 +377,125 @@ impl InputManager {
             out.push('\n');
         }
         out
+    }
+
+    /// Persist overrides to `path` in the [`Self::export_config`] format.
+    pub fn save_config(&self, path: &Path) -> std::io::Result<()> {
+        std::fs::write(path, self.export_config())
+    }
+
+    /// Load overrides previously written by [`Self::save_config`].
+    /// Returns the number of option entries loaded. Malformed lines are
+    /// skipped; sections are `[device-key]` headers.
+    pub fn load_config(&self, text: &str) -> usize {
+        let mut current: Option<String> = None;
+        let mut count = 0;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(inner) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+                current = Some(inner.trim().to_string());
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let Some(dev) = &current else { continue };
+            self.overrides
+                .lock()
+                .unwrap()
+                .entry(dev.clone())
+                .or_default()
+                .insert(key.trim().to_string(), value.trim().to_string());
+            count += 1;
+        }
+        count
+    }
+
+    /// Load overrides from a file; missing file is not an error (returns 0).
+    pub fn load_config_file(&self, path: &Path) -> std::io::Result<usize> {
+        match std::fs::read_to_string(path) {
+            Ok(text) => Ok(self.load_config(&text)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// All currently stored overrides as `(device-key, key, value)` triples.
+    pub fn overrides(&self) -> Vec<(String, String, String)> {
+        let mut out = Vec::new();
+        for (dev, opts) in self.overrides.lock().unwrap().iter() {
+            for (k, v) in opts {
+                out.push((dev.clone(), k.clone(), v.clone()));
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// Scan `/sys/class/input` for event devices and register them.
+    /// Returns the number of newly discovered devices. Device type is
+    /// inferred from the name and the kernel's ev/rel/abs capability
+    /// bitmaps; vendor/product IDs come from `device/id/*`.
+    pub fn discover(&self) -> usize {
+        let mut added = 0;
+        let Ok(entries) = std::fs::read_dir("/sys/class/input") else {
+            return 0;
+        };
+        for e in entries.flatten() {
+            let ev_name = e.file_name().to_string_lossy().to_string();
+            if !ev_name.starts_with("event") {
+                continue;
+            }
+            let node = PathBuf::from(format!("/dev/input/{ev_name}"));
+            if self.devices.lock().unwrap().contains_key(&node) {
+                continue;
+            }
+            let dev = e.path().join("device");
+            let Some(dev) = self.probe_device(&node, &dev) else {
+                continue;
+            };
+            self.add_device(dev);
+            added += 1;
+        }
+        added
+    }
+
+    /// Read one `/sys/class/input/eventN/device` directory into an
+    /// [`InputDevice`]. Returns `None` if the essential `name` file is
+    /// unreadable.
+    fn probe_device(&self, node: &Path, dev: &Path) -> Option<InputDevice> {
+        let read = |f: &str| std::fs::read_to_string(dev.join(f)).ok();
+        let name = read("name")?.trim().to_string();
+        let ev = read("capabilities/ev").unwrap_or_default();
+        let rel = read("capabilities/rel").unwrap_or_default();
+        let abs = read("capabilities/abs").unwrap_or_default();
+
+        let ty = classify_device(&name, &ev);
+        let mut device = InputDevice::new(node.to_path_buf(), name.clone(), ty);
+        device.phys = read("phys").unwrap_or_default().trim().to_string();
+        device.uniq = read("uniq").unwrap_or_default().trim().to_string();
+        device.vendor_id = read("id/vendor")
+            .and_then(|s| u16::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0);
+        device.product_id = read("id/product")
+            .and_then(|s| u16::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0);
+        device.capabilities = DeviceCapabilities {
+            has_pointer: bitmap_has(&rel, 0) || bitmap_has(&rel, 1),
+            has_pointer_absolute: bitmap_has(&abs, 0x00),
+            has_touch: bitmap_has(&abs, 0x35) || bitmap_has(&abs, 0x00),
+            has_touchpad: ty == DeviceType::Touchpad,
+            has_keyboard: bitmap_has(&ev, 1),
+            has_gesture: false,
+            has_scroll: bitmap_has(&rel, 6) || bitmap_has(&rel, 8),
+            has_pressure: bitmap_has(&abs, 0x18),
+            has_size: bitmap_has(&abs, 0x33) || bitmap_has(&abs, 0x34),
+            has_rotation: bitmap_has(&abs, 0x3f),
+        };
+        Some(device)
     }
 
     /// Whether any enabled keyboard exists (for on-screen keyboard decisions)
@@ -393,6 +527,76 @@ fn device_key(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default()
+}
+
+// ============================================================================
+// SYSFS CAPABILITY HELPERS
+// ============================================================================
+
+/// Test bit `bit` in a sysfs capability bitmap (`capabilities/ev` etc.).
+/// Two on-disk encodings exist: a single hex integer (`abs`, where bit *i*
+/// is capability *i*) and space-separated u32 words (`key`, least
+/// significant word first).
+fn bitmap_has(bitmap: &str, bit: u32) -> bool {
+    let t = bitmap.trim();
+    if t.is_empty() {
+        return false;
+    }
+    if t.contains(char::is_whitespace) {
+        let word_idx = (bit / 32) as usize;
+        return t
+            .split_whitespace()
+            .nth(word_idx)
+            .and_then(|w| u32::from_str_radix(w, 16).ok())
+            .is_some_and(|w| w & (1 << (bit % 32)) != 0);
+    }
+    u128::from_str_radix(t, 16).is_ok_and(|n| (n >> bit) & 1 == 1)
+}
+
+/// Infer [`DeviceType`] from the device name and `capabilities/ev` bitmap.
+/// EV_* event-type bits: SYN=0, KEY=1, REL=2, ABS=3, MSC=4, SW=5.
+fn classify_device(name: &str, ev: &str) -> DeviceType {
+    let lower = name.to_lowercase();
+    let has_key = bitmap_has(ev, 1);
+    let has_rel = bitmap_has(ev, 2);
+    let has_abs = bitmap_has(ev, 3);
+    let has_sw = bitmap_has(ev, 5);
+
+    if lower.contains("hdmi")
+        || lower.contains("headphone")
+        || lower.contains("headset")
+        || lower.contains("microphone")
+        || lower.contains("jack")
+    {
+        return DeviceType::Unknown;
+    }
+    if has_sw && !has_key {
+        return DeviceType::Switch;
+    }
+    if lower.contains("touchpad") || lower.contains("trackpoint") || lower.contains("track pad") {
+        return DeviceType::Touchpad;
+    }
+    if lower.contains("touch screen") || lower.contains("touchscreen") {
+        return DeviceType::Touchscreen;
+    }
+    if has_abs && has_key {
+        // Absolute axes + keys, unnamed: touchscreen-class device.
+        return DeviceType::Touchscreen;
+    }
+    if has_rel || lower.contains("mouse") || lower.contains("trackball") {
+        return DeviceType::Pointer;
+    }
+    if has_key {
+        if lower.contains("button")
+            || lower.contains("switch")
+            || lower.contains("lid")
+            || lower.contains("power")
+        {
+            return DeviceType::Switch;
+        }
+        return DeviceType::Keyboard;
+    }
+    DeviceType::Unknown
 }
 
 use std::path::Path;
