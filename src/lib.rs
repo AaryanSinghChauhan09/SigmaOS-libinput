@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS-libinput - Input Device Management component
 // libinput-style abstraction over evdev for keyboards, mice, touchpads,

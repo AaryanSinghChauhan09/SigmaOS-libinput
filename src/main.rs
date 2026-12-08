@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! libinput — input device discovery and per-device option management.
 //!
 //! Commands:
