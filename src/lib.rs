@@ -253,15 +253,27 @@ impl InputManager {
     }
 
     pub fn remove_device(&self, dev_node: &Path) {
-        self.devices.lock().unwrap().remove(dev_node);
+        self.devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(dev_node);
     }
 
     pub fn get_device(&self, dev_node: &Path) -> Option<InputDevice> {
-        self.devices.lock().unwrap().get(dev_node).cloned()
+        self.devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(dev_node)
+            .cloned()
     }
 
     pub fn list_devices(&self) -> Vec<InputDevice> {
-        self.devices.lock().unwrap().values().cloned().collect()
+        self.devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn devices_by_type(&self, ty: DeviceType) -> Vec<InputDevice> {
@@ -293,7 +305,7 @@ impl InputManager {
 
         // Apply live
         {
-            let mut devices = self.devices.lock().unwrap();
+            let mut devices = self.devices.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(dev) = devices.get_mut(dev_node) {
                 match key {
                     "left-handed" => dev.left_handed = value == "1",
@@ -348,7 +360,7 @@ impl InputManager {
     /// an override existed. The live device keeps its current value until
     /// the next discovery; the override simply stops being re-applied.
     pub fn remove_option(&self, dev_node: &Path, key: &str) -> bool {
-        let mut overrides = self.overrides.lock().unwrap();
+        let mut overrides = self.overrides.lock().unwrap_or_else(|e| e.into_inner());
         let Some(opts) = overrides.get_mut(&device_key(dev_node)) else {
             return false;
         };
@@ -362,7 +374,12 @@ impl InputManager {
     /// Export overrides as INI for /etc/libinput/*.conf
     pub fn export_config(&self) -> String {
         let mut out = String::new();
-        for (dev, opts) in self.overrides.lock().unwrap().iter() {
+        for (dev, opts) in self
+            .overrides
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             out.push_str(&format!(
                 "# {}
 [{}]
@@ -426,7 +443,12 @@ impl InputManager {
     /// All currently stored overrides as `(device-key, key, value)` triples.
     pub fn overrides(&self) -> Vec<(String, String, String)> {
         let mut out = Vec::new();
-        for (dev, opts) in self.overrides.lock().unwrap().iter() {
+        for (dev, opts) in self
+            .overrides
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             for (k, v) in opts {
                 out.push((dev.clone(), k.clone(), v.clone()));
             }
@@ -450,7 +472,12 @@ impl InputManager {
                 continue;
             }
             let node = PathBuf::from(format!("/dev/input/{ev_name}"));
-            if self.devices.lock().unwrap().contains_key(&node) {
+            if self
+                .devices
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains_key(&node)
+            {
                 continue;
             }
             let dev = e.path().join("device");
