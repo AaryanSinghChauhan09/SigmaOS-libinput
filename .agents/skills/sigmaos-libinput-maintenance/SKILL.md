@@ -1,6 +1,6 @@
 ---
 name: sigmaos-libinput-maintenance
-description: Maintain SigmaOS-libinput (system): No GitHub description is set; component scope remains unclassified.
+description: "Maintain SigmaOS-libinput (system): No GitHub description is set; component scope remains unclassified."
 ---
 
 # SigmaOS-libinput Maintenance & Parity Skill
