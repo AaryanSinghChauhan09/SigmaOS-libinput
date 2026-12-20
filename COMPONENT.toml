@@ -3,7 +3,7 @@ name = "SigmaOS-libinput"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "No GitHub description is set; component scope remains unclassified."
+description = "Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets"
 upstream = []
 
 [contract]

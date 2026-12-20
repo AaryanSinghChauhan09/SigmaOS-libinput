@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** No GitHub description is set; component scope remains unclassified.
+- **Description:** Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-libinput` · Version `0.1.0` · Kind `windowing_protocol` · Category `Display`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
