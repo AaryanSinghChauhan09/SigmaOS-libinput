@@ -1,6 +1,6 @@
 # SigmaOS-libinput
 
-No GitHub description is set; component scope remains unclassified.
+input device discovery and per-device option management.
 
 - **Category:** Display
 - **Engine:** windowing_protocol
