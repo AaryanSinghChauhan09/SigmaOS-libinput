@@ -7,17 +7,17 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-libinput
-- **Description:** No GitHub description is set; component scope remains unclassified.
+- **Description:** Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets
 - **Implementation:** Rust crate — 2 source file(s), ~981 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs(readme): real description from crate docs (was placeholder) (2026-12-20)
-- **Working tree:** clean
+- **Last commit:** docs: replace placeholder descriptions with real component descriptions (2026-12-20)
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-libinput.git
-- **Unpushed commits:** 1
+- **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** component
