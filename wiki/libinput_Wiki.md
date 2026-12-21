@@ -1,6 +1,6 @@
 # SigmaOS-libinput Component Wiki
 
-No GitHub description is set; component scope remains unclassified
+Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets
 
 ## Component contract
 

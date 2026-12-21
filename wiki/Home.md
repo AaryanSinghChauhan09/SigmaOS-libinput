@@ -1,10 +1,10 @@
 # SigmaOS-libinput
 
-No GitHub description is set; component scope remains unclassified
+Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets
 
 ## Overview
 
-`SigmaOS-libinput` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-libinput` — Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
