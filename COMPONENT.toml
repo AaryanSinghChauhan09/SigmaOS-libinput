@@ -7,7 +7,7 @@ description = "Libinput-style abstraction over evdev for keyboards, mice, touchp
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["libinput", "sigmaos-libinput"]
 depends_on = []
 
 [maturity]
