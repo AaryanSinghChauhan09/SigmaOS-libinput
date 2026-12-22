@@ -4,7 +4,7 @@ Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscree
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `libinput`, `sigmaos-libinput`
 - **Maturity:** Implemented
 - **Language:** rust
 
