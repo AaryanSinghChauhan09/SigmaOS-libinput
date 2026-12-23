@@ -4,6 +4,7 @@ tier = 2
 stability = "beta"
 language = "rust"
 description = "Libinput-style abstraction over evdev for keyboards, mice, touchpads, touchscreens, and tablets"
+license = "GPL-3.0-or-later"
 upstream = []
 
 [contract]
